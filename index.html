@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Fuel Tracker</title>
+<meta name="claude:search" content="A food, supplement and bodyweight tracker with macro totals, a weight trend chart and quick recipes. A simple calorie and nutrition log that saves in your browser.">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c241f;--mute:#5d6a62;--line:#dde2dc;--accent:#1f7a53;--on:#fff;--warn:#a85a00}
+@media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1b211e;--ink:#e8ede9;--mute:#9aa79f;--line:#2e3832;--accent:#4cc38a;--on:#08130d;--warn:#f0a94a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:12px 12px 90px}
+h1{font-size:1.3rem;margin:8px 0}h2{font-size:1.05rem;margin:0 0 8px}h3{font-size:1rem;margin:0}
+section.card,article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--mute);padding:14px 2px;border-radius:0}
+nav button[aria-current=page]{color:var(--accent);font-weight:700;box-shadow:inset 0 3px var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+button{cursor:pointer}button.go{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.grow{flex:1 1 180px}
+input[type=number]{width:96px}
+.mute{color:var(--mute);font-size:.86rem}.warn{color:var(--warn)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar i.over{background:var(--warn)}
+.stat{margin:10px 0}.stat div:first-child{display:flex;justify-content:space-between;gap:8px}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+label.sup{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+label.sup input{width:22px;height:22px;flex:none}
+details{margin-top:6px}summary{cursor:pointer;color:var(--accent)}
+svg{width:100%;height:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Daily Fuel Tracker</h1>
+<div class="row" id="daterow">
+  <button id="prev" aria-label="Previous day">‹</button>
+  <input type="date" id="date" class="grow" aria-label="Day being logged">
+  <button id="next" aria-label="Next day">›</button>
+</div>
+<div id="msg" class="warn" role="status"></div>
+
+<div data-tab="today">
+  <section class="card"><h2>Totals for the day</h2><div id="totals"></div></section>
+  <section class="card"><h2>Add food</h2>
+    <div class="row"><select id="food" class="grow" aria-label="Food"></select>
+      <input type="number" id="qty" value="1" min="0.25" step="0.25" aria-label="Servings">
+      <button class="go" id="add">Add</button></div>
+    <div class="mute" id="preview"></div>
+    <details><summary>Add something not in the list</summary>
+      <form id="custom"><div class="row"><input name="n" class="grow" placeholder="Food name" required></div>
+      <div class="row"><input type="number" name="k" placeholder="Calories" min="0" step="any" required><input type="number" name="p" placeholder="Protein g" min="0" step="any"><input type="number" name="c" placeholder="Carbs g" min="0" step="any"><input type="number" name="f" placeholder="Fat g" min="0" step="any"><input type="number" name="fi" placeholder="Fiber g" min="0" step="any"><button class="go">Add</button></div></form>
+    </details>
+  </section>
+  <section class="card"><h2>Eaten</h2><div id="log"></div></section>
+</div>
+
+<div data-tab="supps" hidden>
+  <section class="card"><h2>In your cart</h2><div id="core"></div></section>
+  <section class="card"><h2>Optional (discuss after bloodwork)</h2><div id="opt"></div></section>
+  <section class="card"><h2>Caffeine</h2>
+    <div class="row"><label>Amino Energy scoops <input type="number" id="scoops" min="0" max="10" step="1"></label>
+    <label>Other caffeine, mg <input type="number" id="caf" min="0" step="10"></label></div>
+    <div id="caftotal"></div>
+  </section>
+  <p class="mute">Check the label on the bottle you actually buy, since formulas and serving sizes vary by flavor and version. This is a tracking aid, not medical advice. Ask a doctor or pharmacist first if you take any medication or have a heart, kidney or liver condition.</p>
+</div>
+
+<div data-tab="weight" hidden>
+  <section class="card"><h2>Log weight</h2>
+    <div class="row"><input type="number" id="wt" placeholder="Weight (lb)" min="50" max="600" step="0.1" aria-label="Weight in pounds"><button class="go" id="addwt">Save for this day</button></div>
+    <div class="mute">Weigh at the same time of day, such as after waking. Watch the 7-day average, not single readings.</div>
+  </section>
+  <section class="card"><h2>Trend</h2><div id="wsum"></div><div id="chart"></div><div class="scroll" id="wlist"></div></section>
+</div>
+
+<div data-tab="foods" hidden>
+  <section class="card"><h2>Food macros</h2><div class="mute">Per serving. Typical values based on USDA data; brands and cooking methods differ.</div><div class="scroll" id="ftable"></div></section>
+</div>
+
+<div data-tab="recipes" hidden>
+  <section class="card"><h2>Quick recipes</h2>
+    <div class="row"><select id="rfilter" class="grow" aria-label="Show recipes with"></select></div>
+    <div class="mute">Macros are per recipe (one person), calculated from the food table. Salt, spices and lemon are not counted.</div></section>
+  <div id="recipes"></div>
+</div>
+
+<div data-tab="settings" hidden>
+  <section class="card"><h2>Daily targets</h2><div id="targets"></div>
+    <div class="mute">Leave calories or protein blank for an estimate from your latest weight: about 15 kcal and 0.7 g protein per lb. The calorie figure is a rough starting point, so adjust it using your weight trend.</div></section>
+  <section class="card"><h2>Backup</h2>
+    <p class="mute">Your entries stay in this browser only and do not sync between devices. Clearing site data erases them, so back up now and then.</p>
+    <div class="row"><button id="exp">Show backup text</button><button id="dl">Download backup file</button></div>
+    <textarea id="backup" rows="5" style="width:100%" aria-label="Backup text" placeholder="Paste a backup here to restore it"></textarea>
+    <div class="row"><button id="imp">Restore from text</button></div>
+  </section>
+</div>
+</main>
+<nav>
+<button data-go="today" aria-current="page">Today</button><button data-go="supps">Supps</button><button data-go="weight">Weight</button><button data-go="foods">Foods</button><button data-go="recipes">Recipes</button><button data-go="settings">Setup</button>
+</nav>
+<script>
+/* per serving: kcal, protein, carbs, fat, sat fat, fiber (g), sodium, potassium, magnesium (mg), folate (mcg) */
+const FOODS={
+salmon:["Salmon, cooked","4 oz",233,25,0,14,3,0,69,434,34,38],
+sardines:["Sardines, canned in oil","1 can (3.75 oz)",191,23,0,11,1.4,0,282,365,36,9],
+chicken:["Chicken breast, cooked","4 oz",187,35,0,4,1.1,0,84,289,33,5],
+beef:["Ground beef 90% lean, cooked","4 oz",245,30,0,13,5,0,77,370,25,9],
+turkey:["Ground turkey 93% lean, cooked","4 oz",240,31,0,12,3.1,0,105,340,32,8],
+eggs:["Eggs","2 large",143,13,.7,9.5,3.1,0,142,138,12,47],
+yogurt:["Greek yogurt, plain nonfat","170 g",100,17,6,.7,.2,0,61,240,19,12],
+cottage:["Cottage cheese 2%","1 cup",183,24,11,5,2.8,0,696,284,20,23],
+milk:["Milk 2%","1 cup",122,8,12,4.8,3.1,0,115,342,27,12],
+cheese:["Cheddar cheese","1 oz",114,7,.4,9.4,5.3,0,185,28,8,8],
+pumpkin:["Pumpkin seeds, unsalted","1 oz",163,8.5,4,14,2.4,1.8,5,229,156,16],
+almonds:["Almonds, unsalted","1 oz",164,6,6,14,1.1,3.5,0,208,76,12],
+walnuts:["Walnuts","1 oz",185,4.3,3.9,18.5,1.7,1.9,1,125,45,28],
+spinach:["Spinach, raw","2 cups (60 g)",14,1.7,2.2,.2,0,1.3,47,335,47,116],
+broccoli:["Broccoli, cooked","1 cup",55,3.7,11,.6,.1,5.1,64,457,33,168],
+avocado:["Avocado","100 g (about ⅔)",160,2,8.5,14.7,2.1,6.7,7,485,29,81],
+blueberries:["Blueberries","1 cup",84,1.1,21,.5,0,3.6,1,114,9,9],
+strawberries:["Strawberries","1 cup",49,1,11.7,.5,0,3,2,233,20,36],
+banana:["Banana","1 medium",105,1.3,27,.4,.1,3.1,1,422,32,24],
+blackbeans:["Black beans, unsalted","½ cup",114,7.6,20,.5,.1,7.5,1,305,60,128],
+lentils:["Lentils, cooked","½ cup",115,9,20,.4,.1,7.8,2,365,36,179],
+chickpeas:["Chickpeas, unsalted","½ cup",134,7.3,22.5,2.1,.2,6.2,6,239,39,141],
+oats:["Oats, dry","½ cup",152,5.3,27,2.6,.4,4,2,145,55,13],
+rice:["Brown rice, cooked","1 cup",218,4.5,46,1.6,.3,3.5,2,154,84,8],
+quinoa:["Quinoa, cooked","1 cup",222,8,39,3.6,.4,5,13,318,118,78],
+sweetpotato:["Sweet potato, baked","1 medium",103,2.3,24,.2,0,3.8,41,542,31,7],
+potato:["Potato, baked with skin","1 medium",161,4.3,37,.2,.1,3.8,17,926,48,48],
+bread:["Whole wheat bread","2 slices",160,8,27,2.2,.5,4,290,160,45,28],
+tortilla:["Whole wheat tortilla","1 large",130,4,22,3.5,1.5,3,330,130,30,15],
+salsa:["Salsa","¼ cup",19,1,4,.1,0,1.2,430,180,8,3],
+oil:["Olive oil","1 tbsp",119,0,0,13.5,1.9,0,0,0,0,0],
+burger:["Fast-food cheeseburger","1",300,15,31,13,6,1.5,680,230,25,50],
+pizza:["Pepperoni pizza","1 slice",300,12,34,12,5,2,680,200,25,60],
+hotdog:["Hot dog with bun","1",310,11,24,18,7,1,810,170,15,50],
+fries:["French fries","1 medium",365,4,48,17,2.3,4,250,670,40,30],
+chips:["Potato chips","1 oz",152,2,15,10,1.5,1,150,360,19,13],
+deli:["Deli turkey","3 oz",90,15,3,2,.5,0,800,200,15,3],
+soda:["Regular soda","12 oz",140,0,39,0,0,0,45,0,0,0]};
+const EVERYDAY=["burger","pizza","hotdog","fries","chips","deli","soda"];
+const KEYS=["k","p","c","f","sf","fi","na","po","mg","fo"];
+const NUTR=[["k","Calories",""],["p","Protein","g"],["c","Carbs","g"],["f","Fat","g"],["fi","Fiber","g"],["po","Potassium","mg"],["mg","Magnesium (food)","mg"],["fo","Folate","mcg"],["na","Sodium (limit)","mg"],["sf","Saturated fat (limit)","g"]];
+
+const R=(n,t,i,s)=>({n,t,i,s});
+const RECIPES=[
+R("Blueberry overnight oats",5,{oats:1,yogurt:1,milk:.5,blueberries:.5,almonds:.5},"Stir oats, yogurt and milk in a jar. Refrigerate overnight. Top with berries and almonds."),
+R("Strawberry banana smoothie",5,{strawberries:1,banana:1,yogurt:1,milk:1,spinach:.5},"Blend everything until smooth. Use frozen fruit for a thicker shake."),
+R("Berry yogurt bowl",3,{yogurt:1,blueberries:.5,strawberries:.5,pumpkin:.5,walnuts:.5},"Spoon yogurt into a bowl and top."),
+R("Cottage cheese power bowl",3,{cottage:1,strawberries:1,pumpkin:1},"Top cottage cheese with sliced strawberries and seeds."),
+R("Banana almond oatmeal",5,{oats:1,milk:1,banana:1,almonds:1},"Microwave oats and milk 2 minutes, stir, then add banana and almonds."),
+R("Walnut blueberry oatmeal",5,{oats:1,milk:1,blueberries:.5,walnuts:1},"Cook oats in milk. Fold in berries and nuts."),
+R("Cottage cheese spinach egg bake",20,{cottage:.5,eggs:1.5,spinach:1},"Mix in an oven-safe dish. Bake at 375°F for about 15 minutes, until set."),
+R("Spinach cheese scramble",8,{eggs:1.5,spinach:1,cheese:.5,oil:.5},"Wilt spinach in oil, add beaten eggs, stir until set, then add cheese."),
+R("Avocado egg toast",8,{bread:1,avocado:.5,eggs:1},"Toast bread, mash avocado on top and add fried or boiled eggs."),
+R("Sardine avocado toast",5,{sardines:1,bread:1,avocado:.5},"Mash avocado on toast, top with sardines, lemon and pepper."),
+R("Sardine chickpea salad",7,{sardines:1,chickpeas:1,spinach:1,oil:.5},"Toss drained chickpeas and spinach with oil and lemon. Add sardines."),
+R("Sheet-pan salmon and broccoli",20,{salmon:1.5,broccoli:1.5,sweetpotato:1,oil:.5},"Slice potato thin, roast at 425°F for 5 minutes, add broccoli and salmon, roast 12 to 15 minutes. Fish should reach 145°F."),
+R("Salmon quinoa bowl",10,{salmon:1,quinoa:1,spinach:1,avocado:.5},"Use cooked quinoa. Top with spinach, salmon and avocado, then add soy sauce or lemon."),
+R("Chicken broccoli rice bowl",15,{chicken:1.5,broccoli:1,rice:1,oil:.5},"Sauté diced chicken in oil to 165°F. Add broccoli and serve over rice."),
+R("Chicken quinoa salad",10,{chicken:1,quinoa:1,chickpeas:.5,spinach:1,oil:1},"Toss cooked chicken, quinoa, chickpeas and spinach with oil and vinegar."),
+R("Chicken avocado wrap",7,{chicken:1,tortilla:1,avocado:.5,spinach:.5,salsa:1},"Fill the tortilla, roll and slice."),
+R("Beef and black bean burrito bowl",15,{beef:1,blackbeans:1,rice:1,salsa:1,avocado:.5},"Brown beef to 160°F with cumin and chili powder. Warm beans. Layer over rice."),
+R("Loaded beef potato",12,{potato:1,beef:1,broccoli:1,cheese:.5},"Pierce potato and microwave 6 to 8 minutes. Fill with cooked beef, broccoli and cheese."),
+R("Turkey lentil chili",25,{turkey:1,lentils:1,salsa:2,spinach:1},"Brown turkey to 165°F. Add cooked lentils, salsa, chili powder and a splash of water. Simmer 10 minutes; stir in spinach."),
+R("Turkey sweet potato skillet",20,{turkey:1,sweetpotato:1,spinach:1,oil:.5},"Microwave potato 4 minutes and dice. Brown turkey to 165°F in oil, add potato and spinach."),
+R("Black bean egg tacos",10,{eggs:1,blackbeans:1,tortilla:1,cheese:.5,salsa:1},"Scramble eggs, warm beans, fill the tortilla."),
+R("Lentil veggie soup cup",10,{lentils:2,spinach:1,broccoli:.5,oil:.5},"Simmer cooked lentils with low-sodium broth and chopped vegetables for 8 minutes. Finish with oil."),
+R("Chickpea potato hash",15,{potato:1,chickpeas:1,eggs:1,oil:1},"Microwave and dice potato. Crisp with chickpeas in oil, then top with fried eggs.")];
+
+const KEY="fuel-v1";
+let S={days:{},weights:{},t:{},n:0};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let date=iso(new Date());
+const day=()=>S.days[date]||(S.days[date]={log:[],sup:{},scoops:0,caf:0});
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$("#msg").textContent="This browser is blocking storage, so entries will be lost when you close the page."}}
+const nutr=id=>Object.fromEntries(KEYS.map((k,i)=>[k,FOODS[id][i+2]]));
+const sum=items=>items.reduce((a,[v,q])=>{KEYS.forEach(k=>a[k]+=(v[k]||0)*q);return a},Object.fromEntries(KEYS.map(k=>[k,0])));
+const rt=r=>sum(Object.entries(r.i).map(([id,q])=>[nutr(id),q]));
+const r0=Math.round;
+
+/* id, name, dose, when, evidence, note, nutrients, optional */
+const SUPPS=[
+["fiber","Metamucil (sugar-free)","1 serving; start once a day","With at least 8 oz water","Strong for LDL and regularity","Take 2 hours or more apart from any medication.",{k:15,c:5,fi:3,na:5,po:30},0],
+["d3","Vitamin D3","2,000 IU","With a meal","Good for correcting low levels; limited benefit if levels are normal","Adult upper limit is 4,000 IU a day from all sources. A 25-OH vitamin D test shows whether you need it.",null,0],
+["omega","OmegaVia Ultra omega-3","1 softgel (780 mg EPA, 260 mg DHA)","With a meal","Mixed for preventing heart disease in healthy people","Trials link omega-3 supplements, mostly above 1 g a day, to a higher risk of atrial fibrillation. If you eat fatty fish twice a week you may not need it.",{k:10,f:1},0],
+["creatine","Creatine monohydrate","3–5 g","Any time, daily","Strong for strength and muscle with training","It can raise creatinine on blood tests, so tell your doctor you take it.",null,0],
+["amino","Amino Energy","Start with 1 scoop (50 mg caffeine)","Before training, not late in the day","Caffeine works; extra amino acids add little if protein is adequate","Log scoops under Caffeine below.",null,0],
+["mag","Magnesium glycinate","100–200 mg elemental","Evening","Useful if intake is low","Keep supplemental magnesium at or under 350 mg a day. Check first if you have kidney disease.",null,1],
+["b","Methylated B-complex","One low-dose serving","Morning with food","Limited unless a deficiency or high homocysteine is found","Avoid high-dose B6, which can damage nerves over time. Routine MTHFR testing is generally not recommended.",null,1],
+["collagen","Collagen peptides","10–15 g (counted as 10 g)","Any time","Modest and preliminary for joints","Do not count it as a full-quality protein.",{k:36,p:9},1],
+["coq10","CoQ10","Skip unless advised","With a fatty meal","Little evidence for healthy 30-year-olds","May interact with warfarin.",null,1]];
+
+function totals(){const d=day();const a=d.log.map(e=>[e.v,e.q]);SUPPS.forEach(s=>{if(d.sup[s[0]]&&s[6])a.push([s[6],1])});return sum(a)}
+const lastWeight=()=>{const k=Object.keys(S.weights).sort().pop();return k?S.weights[k]:null};
+function targets(){const w=lastWeight(),t=S.t,k=t.k||(w?r0(w*15/50)*50:2400);return{k,p:t.p||(w?r0(w*.7):130),c:t.c||r0(k*.45/4),f:t.f||r0(k*.3/9),fi:t.fi||38,po:t.po||3400,mg:t.mg||400,fo:t.fo||400,na:t.na||2300,sf:t.sf||r0(k*.1/9)}}
+
+function renderToday(){
+  const t=totals(),g=targets();
+  $("#totals").innerHTML=NUTR.map(([k,n,u])=>{const over=["na","sf","k"].includes(k)&&t[k]>g[k];return `<div class="stat"><div><span>${n}</span><span class="${over?"warn":""}">${r0(t[k])} / ${g[k]} ${u}</span></div><div class="bar"><i class="${over?"over":""}" style="width:${Math.min(100,t[k]/g[k]*100)}%"></i></div></div>`}).join("");
+  const l=day().log;
+  $("#log").innerHTML=l.length?l.map((e,i)=>`<div class="row"><span class="grow">${esc(e.n)} × ${e.q}<br><span class="mute">${r0(e.v.k*e.q)} kcal · P ${r0((e.v.p||0)*e.q)} · C ${r0((e.v.c||0)*e.q)} · F ${r0((e.v.f||0)*e.q)}</span></span><button data-del="${i}" aria-label="Remove ${esc(e.n)}">✕</button></div>`).join(""):'<div class="mute">Nothing logged yet. Checked supplements with calories or fiber count in the totals.</div>';
+}
+function preview(){const id=$("#food").value,q=+$("#qty").value||0,v=nutr(id);$("#preview").textContent=`${q} × ${FOODS[id][1]}: ${r0(v.k*q)} kcal, ${r0(v.p*q)} g protein, ${r0(v.c*q)} g carbs, ${r0(v.f*q)} g fat, ${r0(v.fi*q)} g fiber`}
+function renderSupps(){
+  const d=day();
+  [["#core",0],["#opt",1]].forEach(([el,o])=>$(el).innerHTML=SUPPS.filter(s=>s[7]===o).map(s=>`<label class="sup"><input type="checkbox" data-sup="${s[0]}" ${d.sup[s[0]]?"checked":""}><span><b>${s[1]}</b><br>${s[2]} · ${s[3]}<br><span class="mute">Evidence: ${s[4]}. ${s[5]}</span></span></label>`).join(""));
+  $("#scoops").value=d.scoops;$("#caf").value=d.caf;
+  const c=d.scoops*50+d.caf;
+  $("#caftotal").innerHTML=`<b class="${c>400?"warn":""}">${c} mg today</b> <span class="mute">Healthy adults are advised to stay at or under 400 mg.</span>`;
+}
+function renderWeight(){
+  const ds=Object.keys(S.weights).sort();
+  $("#wt").value=S.weights[date]??"";
+  if(!ds.length){$("#wsum").innerHTML='<div class="mute">No weigh-ins yet.</div>';$("#chart").innerHTML=$("#wlist").innerHTML="";return}
+  const ms=d=>Date.parse(d+"T00:00:00Z");
+  const avg=d=>{const a=ds.filter(x=>ms(x)<=ms(d)&&ms(d)-ms(x)<7*864e5).map(x=>S.weights[x]);return a.reduce((p,q)=>p+q,0)/a.length};
+  const last=ds[ds.length-1],ch=S.weights[last]-S.weights[ds[0]],goal=S.t.goal;
+  $("#wsum").innerHTML=`<div>Latest <b>${S.weights[last]} lb</b> · 7-day average <b>${avg(last).toFixed(1)} lb</b> · change since start <b>${ch>0?"+":""}${ch.toFixed(1)} lb</b>${goal?` · goal ${goal} lb`:""}</div>`;
+  const vals=ds.map(d=>S.weights[d]).concat(goal?[goal]:[]),lo=Math.min(...vals)-2,hi=Math.max(...vals)+2;
+  const x=d=>ds.length<2?180:40+(ms(d)-ms(ds[0]))/(ms(last)-ms(ds[0]))*310,y=v=>10+(hi-v)/(hi-lo)*150;
+  $("#chart").innerHTML=`<svg viewBox="0 0 360 185" role="img" aria-label="Weight over time">
+  ${[lo,(lo+hi)/2,hi].map(v=>`<line x1="40" x2="350" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="34" y="${y(v)+4}" text-anchor="end" font-size="10" fill="var(--mute)">${r0(v)}</text>`).join("")}
+  ${goal?`<line x1="40" x2="350" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--warn)" stroke-dasharray="4"/>`:""}
+  <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${ds.map(d=>x(d)+","+y(avg(d))).join(" ")}"/>
+  ${ds.map(d=>`<circle cx="${x(d)}" cy="${y(S.weights[d])}" r="3" fill="var(--mute)"/>`).join("")}
+  <text x="40" y="178" font-size="10" fill="var(--mute)">${ds[0]}</text><text x="350" y="178" font-size="10" text-anchor="end" fill="var(--mute)">${last}</text></svg><div class="mute">Dots are weigh-ins; the line is the 7-day average.</div>`;
+  $("#wlist").innerHTML="<table><tr><th>Date</th><th>lb</th><th></th></tr>"+ds.slice().reverse().map(d=>`<tr><td>${d}</td><td>${S.weights[d]}</td><td><button data-wdel="${d}" aria-label="Delete ${d}">✕</button></td></tr>`).join("")+"</table>";
+}
+function renderRecipes(){
+  const f=$("#rfilter").value;
+  $("#recipes").innerHTML=RECIPES.map((r,i)=>[r,i]).filter(([r])=>!f||r.i[f]).map(([r,i])=>{const t=rt(r);return `<article><h3>${r.n}</h3><div class="mute">${r.t} min</div><div><b>${r0(t.k)} kcal</b> · P ${r0(t.p)} g · C ${r0(t.c)} g · F ${r0(t.f)} g · Fiber ${r0(t.fi)} g</div><ul>${Object.entries(r.i).map(([id,q])=>`<li>${q} × ${FOODS[id][1]} ${FOODS[id][0]}</li>`).join("")}</ul><p>${r.s}</p><button class="go" data-recipe="${i}">Log this meal</button></article>`}).join("");
+}
+function renderSettings(){
+  const g=targets(),L=[["goal","Goal weight (lb)"],["k","Calories"],["p","Protein g"],["c","Carbs g"],["f","Fat g"],["fi","Fiber g"],["po","Potassium mg"],["mg","Magnesium mg"],["fo","Folate mcg"],["na","Sodium limit mg"],["sf","Sat fat limit g"]];
+  $("#targets").innerHTML=L.map(([k,n])=>`<div class="row"><label class="grow" for="t_${k}">${n}</label><input type="number" min="0" id="t_${k}" data-t="${k}" value="${S.t[k]??""}" placeholder="${g[k]??""}"></div>`).join("");
+}
+function render(){$("#date").value=date;renderToday();renderSupps();renderWeight();renderSettings()}
+function add(n,v,q){day().log.push({n,v,q});save();render()}
+
+const plan=Object.keys(FOODS).filter(id=>!EVERYDAY.includes(id));
+const opts=ids=>ids.map(id=>`<option value="${id}">${FOODS[id][0]}</option>`).join("");
+$("#food").innerHTML=`<optgroup label="Plan foods">${opts(plan)}</optgroup><optgroup label="Everyday foods">${opts(EVERYDAY)}</optgroup>`;
+$("#rfilter").innerHTML='<option value="">All recipes</option>'+opts(plan.filter(id=>RECIPES.some(r=>r.i[id])));
+$("#ftable").innerHTML="<table><tr><th>Food</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fiber</th><th>Mg</th><th>K</th></tr>"+Object.entries(FOODS).map(([id,f])=>{const v=nutr(id);return `<tr><td>${f[0]}<br><span class="mute">${f[1]}</span></td><td>${v.k}</td><td>${v.p}</td><td>${v.c}</td><td>${v.f}</td><td>${v.fi}</td><td>${v.mg}</td><td>${v.po}</td></tr>`}).join("")+"</table>";
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const x=b.dataset;
+  if(x.go){document.querySelectorAll("[data-tab]").forEach(s=>s.hidden=s.dataset.tab!==x.go);document.querySelectorAll("nav button").forEach(n=>n===b?n.setAttribute("aria-current","page"):n.removeAttribute("aria-current"));$("#daterow").hidden=["foods","settings"].includes(x.go);scrollTo(0,0)}
+  if(x.del){day().log.splice(+x.del,1);save();render()}
+  if(x.wdel){delete S.weights[x.wdel];save();render()}
+  if(x.recipe){const r=RECIPES[+x.recipe];add(r.n,rt(r),1);b.textContent="Added to "+date}
+});
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(el.dataset.sup){day().sup[el.dataset.sup]=el.checked;save();renderToday()}
+  if(el.dataset.t){const v=+el.value;v>0?S.t[el.dataset.t]=v:delete S.t[el.dataset.t];save();render()}
+  if(el.id==="scoops"||el.id==="caf"){day()[el.id]=Math.max(0,+el.value||0);save();renderSupps()}
+});
+const move=n=>{const d=new Date(date+"T12:00:00");d.setDate(d.getDate()+n);date=iso(d);render()};
+$("#prev").onclick=()=>move(-1);$("#next").onclick=()=>move(1);
+$("#date").onchange=e=>{if(e.target.value){date=e.target.value;render()}};
+$("#food").onchange=$("#qty").oninput=preview;
+$("#add").onclick=()=>{const id=$("#food").value,q=+$("#qty").value;if(q>0)add(FOODS[id][0],nutr(id),q)};
+$("#custom").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),v={};["k","p","c","f","fi"].forEach(k=>v[k]=+f.get(k)||0);add(f.get("n"),v,1);e.target.reset()};
+$("#addwt").onclick=()=>{const v=+$("#wt").value;if(v>=50&&v<=600){S.weights[date]=v;save();render()}else $("#wt").focus()};
+$("#rfilter").onchange=renderRecipes;
+$("#exp").onclick=()=>{$("#backup").value=JSON.stringify(S);$("#backup").select()};
+$("#dl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="fuel-backup-"+iso(new Date())+".json";a.click()};
+$("#imp").onclick=()=>{try{const d=JSON.parse($("#backup").value);if(!d.days||!d.weights)throw 0;const num=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>typeof v==="number"));
+  for(const x of Object.values(d.days)){x.sup=x.sup||{};x.log=(x.log||[]).map(e=>({n:String(e.n),q:+e.q||0,v:num(e.v)}));x.scoops=+x.scoops||0;x.caf=+x.caf||0}
+  S={days:d.days,weights:Object.fromEntries(Object.entries(num(d.weights)).filter(([k])=>/^\d{4}-\d\d-\d\d$/.test(k))),t:num(d.t)};save();render();$("#msg").textContent="Backup restored."}catch(e){$("#msg").textContent="That text is not a valid backup."}};
+if(window.self!==window.top)$("#dl").hidden=true; // embedded frames block downloads
+render();preview();renderRecipes();
+</script>
+</body>
+</html>
